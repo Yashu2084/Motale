@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --motale-bg: #F4EFE5;
+  --motale-fg: #30251F;
+  --motale-muted: #6B594E;
+  --motale-accent: #A65337;
+  --motale-sandstone: #D8C4A5;
+  --motale-ivory: #F4EFE5;
+  --motale-earth: #30251F;
+  --motale-olive: #4A503A;
+}
+
+@theme inline {
+  --color-terracotta: #A65337;
+  --color-sandstone: #D8C4A5;
+  --color-ivory: #F4EFE5;
+  --color-earth: #30251F;
+  --color-olive: #4A503A;
+  --font-serif: var(--font-serif);
+  --font-sans: var(--font-sans);
+}
+
+html {
+  background-color: #F4EFE5;
+  color: #30251F;
+}
+
+body {
+  overflow-x: hidden;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-editorial {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+}
+
+/* Subtle tactile paper/earth grain overlay (zero GPU blur cost) */
+.motale-grain {
+  background-image: radial-gradient(rgba(48, 37, 31, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+@keyframes gentle-pulse {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(4px);
+    opacity: 1;
+  }
+}
+
+.animate-scroll-cue {
+  animation: gentle-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scroll-cue {
+    animation: none;
+  }
+}
