@@ -346,7 +346,7 @@ export function StorySection({
             <div className="space-y-4">
               <div className="relative aspect-[16/10] w-full overflow-hidden border border-current/15">
                 <Image
-                  src="/images/studio/detail-handle.png"
+                  src="/images/showcase/detail-handle.png"
                   alt="MOTALE integrated ergonomic loop handle close-up"
                   width={700}
                   height={438}
@@ -380,7 +380,7 @@ export function StorySection({
               <div className="grid grid-cols-2 gap-3">
                 <div className="relative aspect-[4/3] overflow-hidden border border-[#F4EFE5]/20">
                   <Image
-                    src="/images/studio/detail-texture.png"
+                    src="/images/showcase/detail-texture.png"
                     alt="Macro detail of MOTALE terracotta-inspired mineral texture"
                     width={600}
                     height={450}
@@ -389,7 +389,7 @@ export function StorySection({
                 </div>
                 <div className="relative aspect-[4/3] overflow-hidden border border-[#F4EFE5]/20">
                   <Image
-                    src="/images/studio/detail-emboss.png"
+                    src="/images/showcase/detail-emboss.png"
                     alt="Macro detail of embossed MOTALE branding"
                     width={800}
                     height={450}
@@ -471,7 +471,7 @@ export function StorySection({
             <div className="space-y-4">
               <div className="relative aspect-[16/9] w-full overflow-hidden border border-[#F4EFE5]/18">
                 <Image
-                  src="/images/studio/detail-base.png"
+                  src="/images/showcase/detail-base.png"
                   alt="Underside view of MOTALE brushed stainless steel base"
                   width={800}
                   height={450}

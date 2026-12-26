@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 
 export interface TerracottaTextures {
-  colorMap: THREE.CanvasTexture;
-  bumpMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
+  bodyColorMap: THREE.CanvasTexture;
+  bodyBumpMap: THREE.CanvasTexture;
+  bodyRoughnessMap: THREE.CanvasTexture;
+  capColorMap: THREE.CanvasTexture;
+  capBumpMap: THREE.CanvasTexture;
+  capRoughnessMap: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -15,7 +18,6 @@ export interface SteelTextures {
   dispose: () => void;
 }
 
-/** Deterministic pseudo-random generator for reproducible clay grain */
 function mulberry32(seed: number) {
   let a = seed;
   return () => {
@@ -27,15 +29,48 @@ function mulberry32(seed: number) {
 }
 
 /**
- * Procedural terracotta clay maps + embossed MOTALE branding on the front (+Z) face.
- * Note on LatheGeometry UVs when phiStart = Math.PI:
- * u = 0.5 corresponds directly to the +Z front center, left-to-right.
+ * Draws the signature MOTALE triple-arch emblem onto a 2D canvas context.
+ */
+function drawTripleArchEmblem(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  bottomY: number,
+  outerRadius: number,
+  legHeight: number,
+  strokeWidth: number
+) {
+  ctx.save();
+  ctx.lineWidth = strokeWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const scales = [1.0, 0.68, 0.36];
+  for (const s of scales) {
+    const r = outerRadius * s;
+    const h = legHeight * (0.65 + 0.35 * s);
+    ctx.beginPath();
+    ctx.moveTo(cx - r, bottomY);
+    ctx.lineTo(cx - r, bottomY - h);
+    ctx.arc(cx, bottomY - h, r, Math.PI, 0, false);
+    ctx.lineTo(cx + r, bottomY);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Generates fine matte mineral-pebbled terracotta textures matching the
+ * MOTALE Terracotta Bottle Showcase reference image:
+ * - Rich terracotta-orange (#BD5C31) with fine sand-cast tactile micro-relief
+ * - Sweeping organic contour groove shading
+ * - Signature triple-arch emblem + spaced MOTALE wordmark on upper chest
+ * - Separate tileable cap/handle grain maps without logo
  */
 export function createTerracottaTextures(
   quality: 'high' | 'low' = 'high'
 ): TerracottaTextures {
   const size = quality === 'high' ? 2048 : 512;
-  const rng = mulberry32(20260412);
+  const rng = mulberry32(20261226);
 
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
@@ -52,71 +87,45 @@ export function createTerracottaTextures(
   roughCanvas.height = size;
   const roughCtx = roughCanvas.getContext('2d')!;
 
-  // Base terracotta fill (#A65337)
-  colorCtx.fillStyle = '#A65337';
+  // Rich deep terracotta-orange core tone (calibrated for ACESFilmic studio lights to match reference)
+  colorCtx.fillStyle = '#9F4420';
   colorCtx.fillRect(0, 0, size, size);
 
   bumpCtx.fillStyle = '#808080';
   bumpCtx.fillRect(0, 0, size, size);
 
-  // Matte clay base roughness (~0.85 -> rgb 216)
-  roughCtx.fillStyle = 'rgb(216, 216, 216)';
+  // Matte tactile roughness (~0.85 -> rgb 217)
+  roughCtx.fillStyle = 'rgb(217, 217, 217)';
   roughCtx.fillRect(0, 0, size, size);
 
-  // Subtle vertical clay kiln firing gradient (warmer shoulder, richer iron tone near base)
+  // Subtle vertical warmth modulation
   const vGrad = colorCtx.createLinearGradient(0, 0, 0, size);
-  vGrad.addColorStop(0, 'rgba(186, 102, 69, 0.24)');
-  vGrad.addColorStop(0.42, 'rgba(166, 83, 55, 0.06)');
-  vGrad.addColorStop(0.84, 'rgba(132, 62, 39, 0.18)');
-  vGrad.addColorStop(1, 'rgba(108, 49, 31, 0.26)');
+  vGrad.addColorStop(0, 'rgba(178, 82, 40, 0.14)');
+  vGrad.addColorStop(0.5, 'rgba(159, 68, 32, 0.04)');
+  vGrad.addColorStop(1, 'rgba(116, 45, 19, 0.18)');
   colorCtx.fillStyle = vGrad;
   colorCtx.fillRect(0, 0, size, size);
 
-  // Subtle horizontal potter's wheel micro-striations
-  const lineCount = quality === 'high' ? 320 : 120;
-  for (let i = 0; i < lineCount; i++) {
-    const y = rng() * size;
-    const h = (0.6 + rng() * 2.0) * (size / 1024);
-    const bright = rng() > 0.5;
-    const alpha = 0.024 + rng() * 0.038;
-    colorCtx.fillStyle = bright
-      ? `rgba(222, 138, 102, ${alpha})`
-      : `rgba(94, 40, 23, ${alpha})`;
-    colorCtx.fillRect(0, y, size, h);
-
-    const bVal = bright ? 140 : 116;
-    bumpCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, ${alpha * 3.4})`;
-    bumpCtx.fillRect(0, y, size, h);
-  }
-
-  // Organic mineral clay grain & earthen speckles
-  const speckCount = quality === 'high' ? 48000 : 8500;
-  for (let i = 0; i < speckCount; i++) {
+  // Dense, uniform sand-cast mineral micro-pebbling (reference bottle texture)
+  const grainCount = quality === 'high' ? 140000 : 18000;
+  for (let i = 0; i < grainCount; i++) {
     const x = rng() * size;
     const y = rng() * size;
-    const r = (0.4 + rng() * 1.45) * (size / 1024);
+    const r = (0.35 + rng() * 0.95) * (size / 1024);
     const roll = rng();
 
-    if (roll < 0.42) {
-      // Warm lighter clay pore
-      colorCtx.fillStyle = `rgba(202, 118, 86, ${0.06 + rng() * 0.09})`;
-      bumpCtx.fillStyle = `rgba(168, 168, 168, ${0.15 + rng() * 0.14})`;
-      roughCtx.fillStyle = 'rgba(228, 228, 228, 0.2)';
-    } else if (roll < 0.86) {
-      // Deeper iron-rich terracotta grain
-      colorCtx.fillStyle = `rgba(110, 48, 28, ${0.07 + rng() * 0.1})`;
-      bumpCtx.fillStyle = `rgba(88, 88, 88, ${0.16 + rng() * 0.15})`;
-      roughCtx.fillStyle = 'rgba(236, 236, 236, 0.22)';
-    } else if (roll < 0.96) {
-      // Subtle warm sandstone mineral fleck
-      colorCtx.fillStyle = `rgba(216, 196, 165, ${0.08 + rng() * 0.11})`;
-      bumpCtx.fillStyle = 'rgba(184, 184, 184, 0.22)';
-      roughCtx.fillStyle = 'rgba(188, 188, 188, 0.2)';
+    if (roll < 0.48) {
+      colorCtx.fillStyle = `rgba(188, 92, 50, ${0.07 + rng() * 0.08})`;
+      bumpCtx.fillStyle = `rgba(168, 168, 168, ${0.18 + rng() * 0.16})`;
+      roughCtx.fillStyle = 'rgba(222, 222, 222, 0.22)';
+    } else if (roll < 0.94) {
+      colorCtx.fillStyle = `rgba(112, 42, 18, ${0.07 + rng() * 0.09})`;
+      bumpCtx.fillStyle = `rgba(88, 88, 88, ${0.18 + rng() * 0.16})`;
+      roughCtx.fillStyle = 'rgba(232, 232, 232, 0.24)';
     } else {
-      // Dark roasted earth mineral pinpoint
-      colorCtx.fillStyle = `rgba(48, 37, 31, ${0.12 + rng() * 0.14})`;
-      bumpCtx.fillStyle = 'rgba(70, 70, 70, 0.25)';
-      roughCtx.fillStyle = 'rgba(244, 244, 244, 0.24)';
+      colorCtx.fillStyle = `rgba(205, 118, 72, ${0.05 + rng() * 0.06})`;
+      bumpCtx.fillStyle = 'rgba(190, 190, 190, 0.2)';
+      roughCtx.fillStyle = 'rgba(196, 196, 196, 0.2)';
     }
 
     colorCtx.beginPath();
@@ -132,89 +141,191 @@ export function createTerracottaTextures(
     roughCtx.fill();
   }
 
-  // Embossed MOTALE branding on front face (u = 0.5, lower-mid belly)
+  // Clone clean pebbled texture for cap & sculpted loop handle BEFORE drawing body grooves/logo
+  const capSize = quality === 'high' ? 512 : 256;
+  const capColorCanvas = document.createElement('canvas');
+  capColorCanvas.width = capSize;
+  capColorCanvas.height = capSize;
+  capColorCanvas.getContext('2d')!.drawImage(colorCanvas, 0, 0, capSize, capSize);
+
+  const capBumpCanvas = document.createElement('canvas');
+  capBumpCanvas.width = capSize;
+  capBumpCanvas.height = capSize;
+  capBumpCanvas.getContext('2d')!.drawImage(bumpCanvas, 0, 0, capSize, capSize);
+
+  const capRoughCanvas = document.createElement('canvas');
+  capRoughCanvas.width = capSize;
+  capRoughCanvas.height = capSize;
+  capRoughCanvas.getContext('2d')!.drawImage(roughCanvas, 0, 0, capSize, capSize);
+
+  // Flowing sculptural contour grooves on front/side body (matching reference showcase curves)
+  // Remember: u = 0.5 is +Z front, canvasY = (1 - v) * size
+  const drawSculptGroove = (
+    pts: Array<[number, number]>,
+    widthPx: number
+  ) => {
+    const toPx = ([u, v]: [number, number]): [number, number] => [
+      u * size,
+      (1 - v) * size,
+    ];
+    const [p0, p1, p2, p3] = pts.map(toPx);
+
+    // Subtle dark recessed crevice in colorMap
+    colorCtx.save();
+    colorCtx.beginPath();
+    colorCtx.moveTo(p0[0], p0[1]);
+    colorCtx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+    colorCtx.strokeStyle = 'rgba(105, 40, 18, 0.24)';
+    colorCtx.lineWidth = widthPx;
+    colorCtx.lineCap = 'round';
+    colorCtx.stroke();
+
+    // Soft bright lip highlight beside groove
+    colorCtx.beginPath();
+    colorCtx.moveTo(p0[0] + widthPx * 0.45, p0[1] - widthPx * 0.3);
+    colorCtx.bezierCurveTo(
+      p1[0] + widthPx * 0.45,
+      p1[1] - widthPx * 0.3,
+      p2[0] + widthPx * 0.45,
+      p2[1] - widthPx * 0.3,
+      p3[0] + widthPx * 0.45,
+      p3[1] - widthPx * 0.3
+    );
+    colorCtx.strokeStyle = 'rgba(224, 134, 88, 0.16)';
+    colorCtx.lineWidth = widthPx * 0.7;
+    colorCtx.stroke();
+    colorCtx.restore();
+
+    // Crisp recessed groove in bumpMap
+    bumpCtx.save();
+    bumpCtx.beginPath();
+    bumpCtx.moveTo(p0[0], p0[1]);
+    bumpCtx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+    bumpCtx.strokeStyle = 'rgba(42, 42, 42, 0.75)';
+    bumpCtx.lineWidth = widthPx * 1.15;
+    bumpCtx.lineCap = 'round';
+    bumpCtx.stroke();
+    bumpCtx.restore();
+  };
+
+  // Curve 1: Sweeping diagonal flow from left shoulder across waist to lower-right
+  drawSculptGroove(
+    [
+      [0.37, 0.62],
+      [0.425, 0.46],
+      [0.48, 0.24],
+      [0.54, 0.03],
+    ],
+    size * 0.0024
+  );
+
+  // Curve 2: Flowing secondary arc rising from lower-mid across right waist/shoulder
+  drawSculptGroove(
+    [
+      [0.46, 0.04],
+      [0.475, 0.22],
+      [0.54, 0.36],
+      [0.64, 0.42],
+    ],
+    size * 0.0022
+  );
+
+  // Signature MOTALE triple-arch emblem + wordmark on upper chest (u = 0.5, v ≈ 0.68 -> canvasY ≈ 0.32)
   const brandX = size * 0.5;
-  const brandY = size * 0.662;
-  const fontSize = Math.round(size * 0.036);
+  const emblemBottomY = size * 0.304;
+  const wordmarkY = size * 0.334;
+  const fontSize = Math.round(size * 0.0265);
   const letterText = 'M O T A L E';
 
-  // Crisp recessed edge + raised clay emboss on bumpMap
-  bumpCtx.save();
-  bumpCtx.font = `600 ${fontSize}px Georgia, "Times New Roman", serif`;
-  bumpCtx.textAlign = 'center';
-  bumpCtx.textBaseline = 'middle';
-  bumpCtx.strokeStyle = 'rgba(46, 46, 46, 0.8)';
-  bumpCtx.lineWidth = Math.max(2, size * 0.0038);
-  bumpCtx.strokeText(letterText, brandX, brandY);
-  bumpCtx.fillStyle = 'rgb(244, 244, 244)';
-  bumpCtx.fillText(letterText, brandX, brandY);
-  bumpCtx.fillRect(
-    brandX - size * 0.026,
-    brandY - fontSize * 0.92,
-    size * 0.052,
-    Math.max(1.5, size * 0.0022)
-  );
-  bumpCtx.restore();
-
-  // Subtle tonal warmth & drop shadow on colorMap so emboss stays legible under grazing light
+  // Debossed crisp dark earth-brown ink + recessed bump relief
   colorCtx.save();
-  colorCtx.font = `600 ${fontSize}px Georgia, "Times New Roman", serif`;
+  colorCtx.strokeStyle = '#22150E';
+  drawTripleArchEmblem(
+    colorCtx,
+    brandX,
+    emblemBottomY,
+    size * 0.0205,
+    size * 0.0145,
+    Math.max(2.0, size * 0.0021)
+  );
+  colorCtx.font = `600 ${fontSize}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
   colorCtx.textAlign = 'center';
   colorCtx.textBaseline = 'middle';
-  colorCtx.fillStyle = 'rgba(62, 24, 13, 0.42)';
-  colorCtx.fillText(letterText, brandX, brandY + size * 0.0017);
-  colorCtx.fillStyle = 'rgba(212, 128, 94, 0.72)';
-  colorCtx.fillText(letterText, brandX, brandY);
-  colorCtx.fillStyle = 'rgba(216, 196, 165, 0.46)';
-  colorCtx.fillRect(
-    brandX - size * 0.026,
-    brandY - fontSize * 0.92,
-    size * 0.052,
-    Math.max(1.5, size * 0.002)
-  );
+  colorCtx.fillStyle = '#22150E';
+  colorCtx.fillText(letterText, brandX, wordmarkY);
   colorCtx.restore();
 
-  // Slightly smoother specular polish on raised embossed letters
-  roughCtx.save();
-  roughCtx.font = `600 ${fontSize}px Georgia, "Times New Roman", serif`;
-  roughCtx.textAlign = 'center';
-  roughCtx.textBaseline = 'middle';
-  roughCtx.fillStyle = 'rgb(148, 148, 148)';
-  roughCtx.fillText(letterText, brandX, brandY);
-  roughCtx.restore();
+  // Subtle deboss in bumpMap
+  bumpCtx.save();
+  bumpCtx.strokeStyle = 'rgb(64, 64, 64)';
+  drawTripleArchEmblem(
+    bumpCtx,
+    brandX,
+    emblemBottomY,
+    size * 0.0205,
+    size * 0.0145,
+    Math.max(2.2, size * 0.0022)
+  );
+  bumpCtx.font = `600 ${fontSize}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
+  bumpCtx.textAlign = 'center';
+  bumpCtx.textBaseline = 'middle';
+  bumpCtx.fillStyle = 'rgb(68, 68, 68)';
+  bumpCtx.fillText(letterText, brandX, wordmarkY);
+  bumpCtx.restore();
 
-  const colorMap = new THREE.CanvasTexture(colorCanvas);
-  colorMap.colorSpace = THREE.SRGBColorSpace;
-  colorMap.wrapS = THREE.RepeatWrapping;
-  colorMap.wrapT = THREE.ClampToEdgeWrapping;
-  colorMap.anisotropy = quality === 'high' ? 12 : 2;
-  colorMap.needsUpdate = true;
+  const bodyColorMap = new THREE.CanvasTexture(colorCanvas);
+  bodyColorMap.colorSpace = THREE.SRGBColorSpace;
+  bodyColorMap.wrapS = THREE.RepeatWrapping;
+  bodyColorMap.wrapT = THREE.ClampToEdgeWrapping;
+  bodyColorMap.anisotropy = quality === 'high' ? 12 : 2;
+  bodyColorMap.needsUpdate = true;
 
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = THREE.RepeatWrapping;
-  bumpMap.wrapT = THREE.ClampToEdgeWrapping;
-  bumpMap.anisotropy = quality === 'high' ? 12 : 2;
-  bumpMap.needsUpdate = true;
+  const bodyBumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bodyBumpMap.wrapS = THREE.RepeatWrapping;
+  bodyBumpMap.wrapT = THREE.ClampToEdgeWrapping;
+  bodyBumpMap.anisotropy = quality === 'high' ? 12 : 2;
+  bodyBumpMap.needsUpdate = true;
 
-  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
-  roughnessMap.wrapS = THREE.RepeatWrapping;
-  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
-  roughnessMap.needsUpdate = true;
+  const bodyRoughnessMap = new THREE.CanvasTexture(roughCanvas);
+  bodyRoughnessMap.wrapS = THREE.RepeatWrapping;
+  bodyRoughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  bodyRoughnessMap.needsUpdate = true;
+
+  const makeTileTex = (canvas: HTMLCanvasElement, isColor = false) => {
+    const t = new THREE.CanvasTexture(canvas);
+    if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 2);
+    t.anisotropy = quality === 'high' ? 8 : 2;
+    t.needsUpdate = true;
+    return t;
+  };
+
+  const capColorMap = makeTileTex(capColorCanvas, true);
+  const capBumpMap = makeTileTex(capBumpCanvas);
+  const capRoughnessMap = makeTileTex(capRoughCanvas);
 
   return {
-    colorMap,
-    bumpMap,
-    roughnessMap,
+    bodyColorMap,
+    bodyBumpMap,
+    bodyRoughnessMap,
+    capColorMap,
+    capBumpMap,
+    capRoughnessMap,
     dispose: () => {
-      colorMap.dispose();
-      bumpMap.dispose();
-      roughnessMap.dispose();
+      bodyColorMap.dispose();
+      bodyBumpMap.dispose();
+      bodyRoughnessMap.dispose();
+      capColorMap.dispose();
+      capBumpMap.dispose();
+      capRoughnessMap.dispose();
     },
   };
 }
 
 /**
- * Procedural brushed stainless steel maps + radial laser-etched underside base stamp.
+ * Procedural brushed stainless steel maps + underside triple-arch MOTALE emblem.
  */
 export function createBrushedSteelMaps(
   quality: 'high' | 'low' = 'high'
@@ -237,37 +348,37 @@ export function createBrushedSteelMaps(
   bumpCanvas.height = size;
   const bumpCtx = bumpCanvas.getContext('2d')!;
 
-  colorCtx.fillStyle = '#D4D6D3';
+  colorCtx.fillStyle = '#D5D7D4';
   colorCtx.fillRect(0, 0, size, size);
 
-  roughCtx.fillStyle = 'rgb(68, 68, 68)';
+  roughCtx.fillStyle = 'rgb(64, 64, 64)';
   roughCtx.fillRect(0, 0, size, size);
 
   bumpCtx.fillStyle = '#808080';
   bumpCtx.fillRect(0, 0, size, size);
 
-  const streakCount = quality === 'high' ? 1400 : 400;
+  const streakCount = quality === 'high' ? 1600 : 420;
   for (let i = 0; i < streakCount; i++) {
     const y = rng() * size;
-    const h = (0.55 + rng() * 1.1) * (size / 512);
+    const h = (0.5 + rng() * 1.0) * (size / 512);
     const light = rng() > 0.48;
     const alpha = 0.04 + rng() * 0.09;
 
     colorCtx.fillStyle = light
-      ? `rgba(246, 247, 244, ${alpha})`
-      : `rgba(136, 140, 144, ${alpha})`;
+      ? `rgba(248, 249, 246, ${alpha})`
+      : `rgba(130, 134, 138, ${alpha})`;
     colorCtx.fillRect(0, y, size, h);
 
-    const rVal = light ? 48 : 96;
+    const rVal = light ? 44 : 92;
     roughCtx.fillStyle = `rgba(${rVal}, ${rVal}, ${rVal}, ${alpha * 2.2})`;
     roughCtx.fillRect(0, y, size, h);
 
     const bVal = light ? 142 : 114;
-    bumpCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, ${alpha * 2.5})`;
+    bumpCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, ${alpha * 2.4})`;
     bumpCtx.fillRect(0, y, size, h);
   }
 
-  // Radial brushed underside disc with subtle engraved mark
+  // Radial brushed underside disc with laser-etched triple-arch MOTALE emblem (reference inset)
   const uSize = quality === 'high' ? 1024 : 512;
   const undersideCanvas = document.createElement('canvas');
   undersideCanvas.width = uSize;
@@ -276,42 +387,40 @@ export function createBrushedSteelMaps(
   const cx = uSize / 2;
   const cy = uSize / 2;
 
-  const radGrad = uCtx.createRadialGradient(cx, cy, uSize * 0.04, cx, cy, uSize * 0.5);
+  const radGrad = uCtx.createRadialGradient(
+    cx,
+    cy,
+    uSize * 0.04,
+    cx,
+    cy,
+    uSize * 0.5
+  );
   radGrad.addColorStop(0, '#DCDEDB');
-  radGrad.addColorStop(0.55, '#C7CAC7');
-  radGrad.addColorStop(0.92, '#AEB2B0');
-  radGrad.addColorStop(1, '#969A98');
+  radGrad.addColorStop(0.62, '#C7CAC6');
+  radGrad.addColorStop(0.92, '#AEB2AF');
+  radGrad.addColorStop(1, '#989C9A');
   uCtx.fillStyle = radGrad;
   uCtx.fillRect(0, 0, uSize, uSize);
 
-  // Concentric lathe brushing lines
-  for (let r = 8; r < uSize * 0.48; r += uSize / 190) {
+  for (let r = 8; r < uSize * 0.48; r += uSize / 210) {
     uCtx.beginPath();
     uCtx.arc(cx, cy, r, 0, Math.PI * 2);
     uCtx.strokeStyle =
-      rng() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(70,74,78,0.08)';
-    uCtx.lineWidth = Math.max(1, uSize / 600);
+      rng() > 0.5 ? 'rgba(255,255,255,0.1)' : 'rgba(65,68,72,0.08)';
+    uCtx.lineWidth = Math.max(1, uSize / 640);
     uCtx.stroke();
   }
 
-  // Subtle laser-etched underside mark
-  uCtx.save();
-  uCtx.strokeStyle = 'rgba(48, 37, 31, 0.34)';
-  uCtx.lineWidth = Math.max(1.5, uSize * 0.003);
-  uCtx.beginPath();
-  uCtx.arc(cx, cy, uSize * 0.36, 0, Math.PI * 2);
-  uCtx.stroke();
-
-  uCtx.fillStyle = 'rgba(48, 37, 31, 0.48)';
-  uCtx.textAlign = 'center';
-  uCtx.textBaseline = 'middle';
-  uCtx.font = `600 ${Math.round(uSize * 0.068)}px Georgia, "Times New Roman", serif`;
-  uCtx.fillText('M O T A L E', cx, cy - uSize * 0.045);
-
-  uCtx.font = `500 ${Math.round(uSize * 0.032)}px sans-serif`;
-  uCtx.fillStyle = 'rgba(48, 37, 31, 0.38)';
-  uCtx.fillText('SCULPTURAL FORM · 1 LITRE', cx, cy + uSize * 0.055);
-  uCtx.restore();
+  // Centered laser-etched triple-arch MOTALE emblem
+  uCtx.strokeStyle = 'rgba(42, 34, 30, 0.55)';
+  drawTripleArchEmblem(
+    uCtx,
+    cx,
+    cy + uSize * 0.11,
+    uSize * 0.125,
+    uSize * 0.085,
+    uSize * 0.015
+  );
 
   const colorMap = new THREE.CanvasTexture(colorCanvas);
   colorMap.colorSpace = THREE.SRGBColorSpace;

@@ -37,7 +37,7 @@ export function SpecsSection() {
           <div className="lg:col-span-4 space-y-4">
             <div className="relative aspect-[4/5] w-full overflow-hidden border border-[#30251F]/12 bg-[#EAE1D2]">
               <Image
-                src="/images/studio/form-front.png"
+                src="/images/showcase/form-front.png"
                 alt="MOTALE Sculptural Form front studio specification view"
                 width={1000}
                 height={1250}

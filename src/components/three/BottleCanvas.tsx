@@ -101,7 +101,7 @@ export function BottleCanvas({
       <Canvas
         shadows
         dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
-        camera={{ position: [0, 0.06, 4.35], fov: 32, near: 0.1, far: 40 }}
+        camera={{ position: [0, 0.04, 6.25], fov: 31, near: 0.1, far: 40 }}
         gl={{
           antialias: true,
           alpha: true,

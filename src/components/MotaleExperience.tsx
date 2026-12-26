@@ -333,8 +333,6 @@ export function MotaleExperience() {
         onEnterBack: () => setInStoryTrack(true),
         onLeave: () => {
           setInStoryTrack(false);
-          setNavDarkStage(false);
-          applyThemeColors('#F4EFE5', '#30251F', '#635348', '#A65337');
         },
       });
 
@@ -438,9 +436,9 @@ export function MotaleExperience() {
         s.bottleOffsetY = -0.02;
         s.bottleOffsetX = 0;
         s.explodeAmount = 0;
-        s.cameraPos = [0, 0.04, isMobile ? 4.95 : 4.55];
-        s.cameraTarget = [0, 0.01, 0];
-        s.fov = 32;
+        s.cameraPos = [0, 0.04, isMobile ? 6.65 : 6.25];
+        s.cameraTarget = [0, 0.03, 0];
+        s.fov = 31;
         s.keyIntensity = 1.55;
         s.rimHex = '#FFE8D4';
         s.highlightPart = 'none';
@@ -484,9 +482,9 @@ export function MotaleExperience() {
         s.tiltZ = 0;
         s.bottleOffsetY = -0.02;
         s.bottleOffsetX = 0;
-        s.cameraPos = [0, 0.04, isMobile ? 4.95 : 4.55];
-        s.cameraTarget = [0, 0.01, 0];
-        s.fov = 32;
+        s.cameraPos = [0, 0.04, isMobile ? 6.65 : 6.45];
+        s.cameraTarget = [0, 0.03, 0];
+        s.fov = 31;
         s.highlightPart = 'none';
       } else {
         setActiveHotspot(null);

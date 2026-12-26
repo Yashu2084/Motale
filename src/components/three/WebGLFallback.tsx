@@ -10,7 +10,7 @@ interface WebGLFallbackProps {
 }
 
 /**
- * Graceful high-craft editorial SVG fallback when WebGL is unavailable or fails.
+ * Editorial SVG fallback matching the tall sculptural MOTALE Terracotta Bottle Showcase.
  */
 export function WebGLFallback({
   activeSection,
@@ -21,10 +21,10 @@ export function WebGLFallback({
     hero: 0,
     'the-idea': -3,
     'the-form': -5,
-    'the-handle': 4,
+    'the-handle': 3,
     'the-material': -2,
     'the-neck': 2,
-    'the-steel-base': -9,
+    'the-steel-base': -8,
   };
   const tilt = rotationMap[activeSection] ?? 0;
   const isExploded = activeSection === 'the-neck' || manualExplode;
@@ -33,29 +33,29 @@ export function WebGLFallback({
     <div
       className="relative flex h-full w-full items-center justify-center select-none"
       role="img"
-      aria-label="MOTALE Sculptural Form 1 Litre Terracotta Bottle"
+      aria-label="MOTALE Sculptural Form Terracotta Bottle"
     >
       <svg
-        viewBox="0 0 360 660"
-        className="h-[78vh] w-auto transition-transform duration-700 ease-out drop-shadow-[0_28px_42px_rgba(48,37,31,0.22)]"
+        viewBox="0 0 320 720"
+        className="h-[80vh] w-auto transition-transform duration-700 ease-out drop-shadow-[0_28px_42px_rgba(48,37,31,0.22)]"
         style={{ transform: `rotate(${tilt}deg)` }}
       >
         <defs>
           <linearGradient id="terracottaBody" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#853D26" />
-            <stop offset="32%" stopColor="#B86244" />
-            <stop offset="68%" stopColor="#A65337" />
-            <stop offset="100%" stopColor="#773520" />
+            <stop offset="0%" stopColor="#93401F" />
+            <stop offset="32%" stopColor="#C96839" />
+            <stop offset="68%" stopColor="#BD5B30" />
+            <stop offset="100%" stopColor="#85381A" />
           </linearGradient>
           <linearGradient id="steelBase" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#8B8E90" />
-            <stop offset="35%" stopColor="#E4E6E3" />
-            <stop offset="65%" stopColor="#BFC2C0" />
-            <stop offset="100%" stopColor="#787B7D" />
+            <stop offset="0%" stopColor="#8E9193" />
+            <stop offset="35%" stopColor="#E6E8E5" />
+            <stop offset="65%" stopColor="#C2C5C3" />
+            <stop offset="100%" stopColor="#7C7F81" />
           </linearGradient>
         </defs>
 
-        {/* Cap + Loop Handle Sub-Assembly */}
+        {/* Thick Terracotta Cap + Asymmetric Sculpted Open Loop Handle */}
         <g
           className="transition-transform duration-700 ease-out"
           style={{
@@ -63,27 +63,26 @@ export function WebGLFallback({
           }}
         >
           <path
-            d="M 142 146 C 134 92, 154 74, 180 74 C 206 74, 226 92, 218 146"
-            fill="none"
-            stroke="#9B4D33"
-            strokeWidth="16"
-            strokeLinecap="round"
+            d="M 105 112 C 102 88, 134 62, 180 46 C 206 37, 218 56, 215 86 L 213 114 Z
+               M 128 102 C 130 90, 154 75, 184 68 C 196 65, 199 77, 197 96 C 196 102, 190 104, 178 104 C 158 104, 136 104, 128 102 Z"
+            fill="url(#terracottaBody)"
+            fillRule="evenodd"
           />
           <rect
-            x="135"
-            y="134"
-            width="90"
-            height="44"
-            rx="14"
+            x="104"
+            y="104"
+            width="112"
+            height="42"
+            rx="8"
             fill="url(#terracottaBody)"
           />
         </g>
 
-        {/* Silicone Gasket (revealed on exploded) */}
+        {/* Silicone Gasket */}
         <rect
-          x="140"
-          y="174"
-          width="80"
+          x="110"
+          y="144"
+          width="100"
           height="7"
           rx="3"
           fill="#252321"
@@ -94,13 +93,13 @@ export function WebGLFallback({
           }}
         />
 
-        {/* Metallic Sealing Ring */}
+        {/* Thin Metallic Stainless-Steel Ring */}
         <rect
-          x="134"
-          y="176"
-          width="92"
-          height="14"
-          rx="5"
+          x="104"
+          y="146"
+          width="112"
+          height="9"
+          rx="4"
           fill="url(#steelBase)"
           className="transition-transform duration-700 ease-out"
           style={{
@@ -108,47 +107,59 @@ export function WebGLFallback({
           }}
         />
 
-        {/* Sculptural Organic Hourglass Body */}
+        {/* Tall Sculptural Hourglass Body */}
         <path
-          d="M 138 190
-             C 138 214, 108 234, 104 266
-             C 100 302, 118 328, 118 358
-             C 118 390, 92 434, 92 488
-             C 92 512, 98 532, 102 546
-             L 258 546
-             C 262 532, 268 512, 268 488
-             C 268 434, 242 390, 242 358
-             C 242 328, 260 302, 256 266
-             C 252 234, 222 214, 222 190 Z"
+          d="M 107 155
+             C 103 190, 74 235, 74 285
+             C 74 345, 86 385, 86 435
+             C 86 485, 68 535, 70 595
+             C 71 620, 78 640, 82 652
+             L 238 652
+             C 242 640, 249 620, 250 595
+             C 252 535, 234 485, 234 435
+             C 234 385, 246 345, 246 285
+             C 246 235, 217 190, 213 155 Z"
           fill="url(#terracottaBody)"
         />
 
-        {/* Embossed MOTALE Wordmark */}
-        <line
-          x1="166"
-          y1="426"
-          x2="194"
-          y2="426"
-          stroke="#D8C4A5"
+        {/* Flowing Sculptural Contour Lines */}
+        <path
+          d="M 96 290 C 122 365, 148 475, 178 645"
+          fill="none"
+          stroke="#7A3217"
           strokeOpacity="0.45"
-          strokeWidth="1.5"
+          strokeWidth="2"
         />
+        <path
+          d="M 138 645 C 146 530, 178 445, 238 410"
+          fill="none"
+          stroke="#7A3217"
+          strokeOpacity="0.42"
+          strokeWidth="2"
+        />
+
+        {/* Triple-Arch Emblem + MOTALE Logo on Upper Chest */}
+        <g stroke="#2B1B13" strokeWidth="2.2" fill="none" strokeLinecap="round">
+          <path d="M 148 274 L 148 264 A 12 12 0 0 1 172 264 L 172 274" />
+          <path d="M 152 274 L 152 265 A 8 8 0 0 1 168 265 L 168 274" />
+          <path d="M 156 274 L 156 266 A 4 4 0 0 1 164 266 L 164 274" />
+        </g>
         <text
-          x="180"
-          y="450"
+          x="160"
+          y="294"
           textAnchor="middle"
-          fill="#E09B7E"
-          fillOpacity="0.72"
-          fontFamily="Georgia, serif"
-          fontSize="16"
+          fill="#2B1B13"
+          fontFamily="sans-serif"
+          fontSize="13"
+          fontWeight="500"
           letterSpacing="5"
         >
           MOTALE
         </text>
 
-        {/* Stainless Steel Base */}
+        {/* Sleek Brushed Stainless-Steel Bottom Base */}
         <path
-          d="M 102 546 L 258 546 C 254 574, 244 594, 228 600 L 132 600 C 116 594, 106 574, 102 546 Z"
+          d="M 82 652 L 238 652 C 235 670, 227 683, 214 686 L 106 686 C 93 683, 85 670, 82 652 Z"
           fill="url(#steelBase)"
         />
       </svg>

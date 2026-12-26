@@ -39,7 +39,7 @@ export function StudioEnvironment({
       wasFreeInspectRef.current = true;
       const isNarrowDesktop =
         state.size.width >= 1024 && state.size.width <= 1150;
-      const zDist = state.size.width < 1024 ? 5.15 : isNarrowDesktop ? 5.3 : 5.05;
+      const zDist = state.size.width < 1024 ? 6.85 : isNarrowDesktop ? 7.0 : 6.65;
       cam.position.set(0, -0.04, zDist);
       cam.lookAt(0, -0.08, 0);
       if (cam instanceof THREE.PerspectiveCamera) {
@@ -192,11 +192,11 @@ export function StudioEnvironment({
 
       {/* Soft grounded studio shadow */}
       <ContactShadows
-        position={[0, -1.14, 0]}
-        opacity={0.36}
-        scale={4.8}
+        position={[0, -1.39, 0]}
+        opacity={0.38}
+        scale={5.2}
         blur={2.4}
-        far={2.6}
+        far={2.8}
         resolution={quality === 'high' ? 512 : 256}
         color="#231914"
       />
@@ -206,8 +206,8 @@ export function StudioEnvironment({
           ref={orbitRef}
           enablePan={false}
           enableZoom
-          minDistance={2.4}
-          maxDistance={6.2}
+          minDistance={3.2}
+          maxDistance={8.5}
           minPolarAngle={Math.PI * 0.15}
           maxPolarAngle={Math.PI * 0.88}
           dampingFactor={0.07}
