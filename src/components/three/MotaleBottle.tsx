@@ -22,12 +22,16 @@ export interface ScrollState {
   tiltZ: number;
   /** Target vertical offset */
   bottleOffsetY: number;
+  /** Target horizontal offset */
+  bottleOffsetX: number;
   /** Target camera position */
   cameraPos: [number, number, number];
   /** Target camera lookAt */
   cameraTarget: [number, number, number];
   /** Target camera FOV */
   fov: number;
+  /** Exploded view separation (0 = assembled, 1 = exploded) */
+  explodeAmount: number;
   /** Key light intensity */
   keyIntensity: number;
   /** Rim light color */
@@ -39,6 +43,8 @@ interface MotaleBottleProps {
   quality: 'high' | 'low';
   reducedMotion: boolean;
   freeInspect: boolean;
+  manualExplode?: boolean;
+  overrideRotationY?: number | null;
 }
 
 export function MotaleBottle({
@@ -46,17 +52,25 @@ export function MotaleBottle({
   quality,
   reducedMotion,
   freeInspect,
+  manualExplode = false,
+  overrideRotationY = null,
 }: MotaleBottleProps) {
   const rootGroupRef = useRef<THREE.Group>(null);
   const introProgressRef = useRef(reducedMotion ? 1 : 0);
 
-  // Feature indicator ring refs (animated via opacity in useFrame — zero re-renders)
+  // Sub-assembly refs for smooth Section 05 exploded-view animation
+  const capAssemblyRef = useRef<THREE.Group>(null);
+  const gasketMeshRef = useRef<THREE.Mesh>(null);
+  const ringMeshRef = useRef<THREE.Mesh>(null);
+  const explodeValueRef = useRef(0);
+
+  // Feature indicator ring refs
   const handleRingRef = useRef<THREE.Mesh>(null);
   const neckRingRef = useRef<THREE.Mesh>(null);
   const baseRingRef = useRef<THREE.Mesh>(null);
 
-  const radialSegments = quality === 'high' ? 96 : 56;
-  const profileSamples = quality === 'high' ? 96 : 56;
+  const radialSegments = quality === 'high' ? 112 : 56;
+  const profileSamples = quality === 'high' ? 112 : 56;
 
   // Generate procedural textures once for the active quality level
   const terracottaTex = useMemo(() => createTerracottaTextures(quality), [quality]);
@@ -88,7 +102,6 @@ export function MotaleBottle({
       new THREE.Vector2(0.168, 0.665), // Inner neck rim thickness
     ]);
     const bodyPoints = bodyCurve.getPoints(profileSamples);
-    // phiStart = Math.PI places u = 0.5 (embossed MOTALE) at +Z front
     const bodyGeo = new THREE.LatheGeometry(
       bodyPoints,
       radialSegments,
@@ -97,7 +110,29 @@ export function MotaleBottle({
     );
     bodyGeo.computeVertexNormals();
 
-    // 2. Brushed stainless steel bottom base + recessed underside foot ring
+    // 2. Inner precision neck collar & screw thread profile (revealed during exploded view)
+    const neckThreadCurve = new THREE.SplineCurve([
+      new THREE.Vector2(0.155, 0.635),
+      new THREE.Vector2(0.172, 0.642),
+      new THREE.Vector2(0.174, 0.662),
+      new THREE.Vector2(0.183, 0.674), // Thread ridge 1
+      new THREE.Vector2(0.172, 0.686),
+      new THREE.Vector2(0.183, 0.701), // Thread ridge 2
+      new THREE.Vector2(0.172, 0.714),
+      new THREE.Vector2(0.178, 0.726), // Lip crown
+      new THREE.Vector2(0.156, 0.73),
+      new THREE.Vector2(0.148, 0.66),
+    ]);
+    const neckThreadPoints = neckThreadCurve.getPoints(36);
+    const neckThreadGeo = new THREE.LatheGeometry(
+      neckThreadPoints,
+      radialSegments,
+      Math.PI,
+      Math.PI * 2
+    );
+    neckThreadGeo.computeVertexNormals();
+
+    // 3. Brushed stainless steel bottom base + recessed underside foot ring
     const baseCurve = new THREE.SplineCurve([
       new THREE.Vector2(0.0, -1.045), // Recessed center underside
       new THREE.Vector2(0.22, -1.048),
@@ -117,15 +152,18 @@ export function MotaleBottle({
     );
     baseGeo.computeVertexNormals();
 
-    // 3. Precision metallic sealing ring at neck-to-cap seam
+    // Underside machined disc for Section 06 bottom inspection
+    const undersideDiscGeo = new THREE.CircleGeometry(0.285, radialSegments);
+
+    // 4. Precision metallic sealing ring at neck-to-cap seam
     const ringCurve = new THREE.SplineCurve([
-      new THREE.Vector2(0.188, 0.642),
+      new THREE.Vector2(0.184, 0.642),
       new THREE.Vector2(0.214, 0.648),
-      new THREE.Vector2(0.217, 0.674),
+      new THREE.Vector2(0.218, 0.674),
       new THREE.Vector2(0.214, 0.702),
-      new THREE.Vector2(0.194, 0.708),
+      new THREE.Vector2(0.188, 0.708),
     ]);
-    const ringPoints = ringCurve.getPoints(24);
+    const ringPoints = ringCurve.getPoints(28);
     const ringGeo = new THREE.LatheGeometry(
       ringPoints,
       radialSegments,
@@ -134,19 +172,19 @@ export function MotaleBottle({
     );
     ringGeo.computeVertexNormals();
 
-    // 4. Leak-resistant matte gasket lip between sealing ring and cap
-    const gasketGeo = new THREE.CylinderGeometry(0.203, 0.205, 0.018, radialSegments);
+    // 5. Leak-resistant matte silicone sealing gasket ring
+    const gasketGeo = new THREE.TorusGeometry(0.184, 0.015, 20, radialSegments);
 
-    // 5. Precision leak-resistant cap body
+    // 6. Precision leak-resistant cap body
     const capCurve = new THREE.SplineCurve([
-      new THREE.Vector2(0.192, 0.714),
+      new THREE.Vector2(0.186, 0.714),
       new THREE.Vector2(0.212, 0.72),
       new THREE.Vector2(0.212, 0.835),
       new THREE.Vector2(0.198, 0.865),
       new THREE.Vector2(0.14, 0.882),
       new THREE.Vector2(0.0, 0.886),
     ]);
-    const capPoints = capCurve.getPoints(32);
+    const capPoints = capCurve.getPoints(36);
     const capGeo = new THREE.LatheGeometry(
       capPoints,
       radialSegments,
@@ -155,7 +193,7 @@ export function MotaleBottle({
     );
     capGeo.computeVertexNormals();
 
-    // 6. Ergonomic integrated sculptural loop handle seamlessly anchored into cap shoulders
+    // 7. Ergonomic integrated sculptural loop handle seamlessly anchored into cap shoulders
     const handleCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.148, 0.825, 0),
       new THREE.Vector3(-0.172, 0.94, 0),
@@ -167,18 +205,19 @@ export function MotaleBottle({
     ]);
     const handleGeo = new THREE.TubeGeometry(
       handleCurve,
-      quality === 'high' ? 72 : 44,
+      quality === 'high' ? 84 : 44,
       0.035,
-      quality === 'high' ? 24 : 16,
+      quality === 'high' ? 28 : 16,
       false
     );
 
-    // Small integrated fillet bosses where loop meets cap crown
     const filletGeo = new THREE.SphereGeometry(0.044, 24, 18);
 
     return {
       bodyGeo,
+      neckThreadGeo,
       baseGeo,
+      undersideDiscGeo,
       ringGeo,
       gasketGeo,
       capGeo,
@@ -198,20 +237,20 @@ export function MotaleBottle({
     const terracottaMat = new THREE.MeshStandardMaterial({
       map: terracottaTex.colorMap,
       bumpMap: terracottaTex.bumpMap,
-      bumpScale: 0.011,
+      bumpScale: 0.013,
       roughnessMap: terracottaTex.roughnessMap,
       roughness: 0.88,
       metalness: 0.03,
-      envMapIntensity: 0.65,
+      envMapIntensity: 0.68,
     });
 
     const capMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#9B4D33'),
       bumpMap: terracottaTex.bumpMap,
-      bumpScale: 0.005,
+      bumpScale: 0.0055,
       roughness: 0.78,
       metalness: 0.04,
-      envMapIntensity: 0.7,
+      envMapIntensity: 0.72,
     });
 
     const steelMat = new THREE.MeshStandardMaterial({
@@ -219,41 +258,52 @@ export function MotaleBottle({
       roughnessMap: steelTex.roughnessMap,
       bumpMap: steelTex.bumpMap,
       bumpScale: 0.0025,
-      color: new THREE.Color('#D9DBD8'),
-      metalness: 0.93,
-      roughness: 0.24,
-      envMapIntensity: 1.35,
+      color: new THREE.Color('#DCDEDB'),
+      metalness: 0.94,
+      roughness: 0.22,
+      envMapIntensity: 1.45,
+    });
+
+    const undersideMat = new THREE.MeshStandardMaterial({
+      map: steelTex.undersideMap,
+      roughnessMap: steelTex.roughnessMap,
+      color: new THREE.Color('#D8DAD7'),
+      metalness: 0.91,
+      roughness: 0.26,
+      envMapIntensity: 1.3,
     });
 
     const ringMat = new THREE.MeshStandardMaterial({
       map: steelTex.colorMap,
       roughnessMap: steelTex.roughnessMap,
-      color: new THREE.Color('#E3E1DB'),
+      color: new THREE.Color('#E6E4DE'),
       metalness: 0.95,
-      roughness: 0.19,
-      envMapIntensity: 1.5,
+      roughness: 0.18,
+      envMapIntensity: 1.55,
+    });
+
+    const neckThreadMat = new THREE.MeshStandardMaterial({
+      map: steelTex.colorMap,
+      color: new THREE.Color('#C8CAC7'),
+      metalness: 0.88,
+      roughness: 0.28,
+      envMapIntensity: 1.25,
     });
 
     const gasketMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#30251F'),
-      roughness: 0.72,
-      metalness: 0.05,
-    });
-
-    const ringHighlightMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#F4EFE5'),
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
+      color: new THREE.Color('#252321'),
+      roughness: 0.68,
+      metalness: 0.04,
     });
 
     return {
       terracottaMat,
       capMat,
       steelMat,
+      undersideMat,
       ringMat,
+      neckThreadMat,
       gasketMat,
-      ringHighlightMat,
     };
   }, [terracottaTex, steelTex]);
 
@@ -263,76 +313,110 @@ export function MotaleBottle({
     };
   }, [materials]);
 
-  // Smooth per-frame deterministic sync (no independent autoplay during scroll)
+  // Smooth per-frame deterministic sync
   useFrame((state, delta) => {
     const group = rootGroupRef.current;
     if (!group) return;
 
     const target = scrollStateRef.current;
 
-    // Grand Reveal entrance animation on initial load (only runs until introProgress === 1)
+    // Cinematic entrance animation on initial load
     if (introProgressRef.current < 1) {
-      introProgressRef.current = Math.min(1, introProgressRef.current + delta * 0.75);
+      introProgressRef.current = Math.min(1, introProgressRef.current + delta * 0.72);
     }
     const t = introProgressRef.current;
     const easeOut = 1 - Math.pow(1 - t, 3);
 
-    // Smooth scale entrance (0.84 -> 1.0)
-    const targetScale = reducedMotion ? 1 : 0.84 + 0.16 * easeOut;
+    // Subtle scale up (0.85 -> 1.0)
+    const targetScale = reducedMotion ? 1 : 0.85 + 0.15 * easeOut;
     group.scale.setScalar(targetScale);
 
-    // Entrance subtle depth turn (-0.24 rad -> 0) blended into deterministic scroll target
-    const introTurnOffset = reducedMotion ? 0 : (1 - easeOut) * -0.32;
+    const introTurnOffset = reducedMotion ? 0 : (1 - easeOut) * -0.34;
+    const desiredRotY =
+      overrideRotationY !== null ? overrideRotationY : target.rotationY;
 
     if (!freeInspect) {
-      const damp = reducedMotion ? 1 : Math.min(1, delta * 7.5);
+      const damp = reducedMotion ? 1 : Math.min(1, delta * 7.2);
       group.rotation.y = THREE.MathUtils.lerp(
         group.rotation.y,
-        target.rotationY + introTurnOffset,
+        desiredRotY + introTurnOffset,
         damp
       );
       group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, target.tiltX, damp);
       group.rotation.z = THREE.MathUtils.lerp(group.rotation.z, target.tiltZ, damp);
       group.position.y = THREE.MathUtils.lerp(
         group.position.y,
-        target.bottleOffsetY - (1 - easeOut) * 0.16,
+        target.bottleOffsetY - (1 - easeOut) * 0.14,
+        damp
+      );
+      group.position.x = THREE.MathUtils.lerp(
+        group.position.x,
+        target.bottleOffsetX,
         damp
       );
     } else {
-      // Gently settle upright when entering Free Inspect mode
       const damp = Math.min(1, delta * 5);
       group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, 0, damp);
       group.rotation.z = THREE.MathUtils.lerp(group.rotation.z, 0, damp);
       group.position.y = THREE.MathUtils.lerp(group.position.y, -0.02, damp);
+      group.position.x = THREE.MathUtils.lerp(group.position.x, 0, damp);
     }
 
-    // Subtle feature highlight pulse for Handle, Neck, Base sections
+    // Exploded view interpolation (active in Section 05 or when user toggles Exploded View)
+    const targetExplode = manualExplode ? 1 : target.explodeAmount;
+    const explodeDamp = reducedMotion ? 1 : Math.min(1, delta * 6.2);
+    explodeValueRef.current = THREE.MathUtils.lerp(
+      explodeValueRef.current,
+      targetExplode,
+      explodeDamp
+    );
+    const e = explodeValueRef.current;
+
+    if (capAssemblyRef.current) {
+      capAssemblyRef.current.position.y = e * 0.28;
+    }
+    if (gasketMeshRef.current) {
+      gasketMeshRef.current.position.y = 0.709 + e * 0.145;
+    }
+    if (ringMeshRef.current) {
+      ringMeshRef.current.position.y = e * 0.055;
+    }
+
+    // Subtle feature highlight pulse
     const pulse = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 2.6);
     const active = target.highlightPart;
 
     if (handleRingRef.current) {
       const mat = handleRingRef.current.material as THREE.MeshBasicMaterial;
-      const goal = active === 'handle' ? 0.35 + pulse * 0.25 : 0;
+      const goal = active === 'handle' ? 0.32 + pulse * 0.22 : 0;
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, goal, Math.min(1, delta * 6));
     }
     if (neckRingRef.current) {
       const mat = neckRingRef.current.material as THREE.MeshBasicMaterial;
-      const goal = active === 'neck' ? 0.4 + pulse * 0.25 : 0;
+      const goal = active === 'neck' ? 0.36 + pulse * 0.22 : 0;
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, goal, Math.min(1, delta * 6));
     }
     if (baseRingRef.current) {
       const mat = baseRingRef.current.material as THREE.MeshBasicMaterial;
-      const goal = active === 'base' ? 0.4 + pulse * 0.25 : 0;
+      const goal = active === 'base' ? 0.38 + pulse * 0.24 : 0;
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, goal, Math.min(1, delta * 6));
     }
   });
 
   return (
-    <group ref={rootGroupRef} position={[0, -0.05, 0]}>
+    <group ref={rootGroupRef} position={[0, -0.02, 0]}>
       {/* Main Organic Hourglass Terracotta Body */}
       <mesh
         geometry={geometries.bodyGeo}
         material={materials.terracottaMat}
+        castShadow
+        receiveShadow
+      />
+
+      {/* Inner Precision Threaded Neck Collar (revealed when exploded) */}
+      <mesh
+        geometry={geometries.neckThreadGeo}
+        material={materials.neckThreadMat}
         castShadow
         receiveShadow
       />
@@ -345,8 +429,17 @@ export function MotaleBottle({
         receiveShadow
       />
 
+      {/* Underside Machined Steel Disc with Etched Wordmark */}
+      <mesh
+        geometry={geometries.undersideDiscGeo}
+        material={materials.undersideMat}
+        position={[0, -1.046, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+      />
+
       {/* Precision Metallic Sealing Ring */}
       <mesh
+        ref={ringMeshRef}
         geometry={geometries.ringGeo}
         material={materials.ringMat}
         castShadow
@@ -355,46 +448,44 @@ export function MotaleBottle({
 
       {/* Leak-Resistant Silicone Seal Gasket */}
       <mesh
+        ref={gasketMeshRef}
         geometry={geometries.gasketGeo}
         material={materials.gasketMat}
         position={[0, 0.709, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
       />
 
-      {/* Precision Leak-Resistant Cap */}
-      <mesh
-        geometry={geometries.capGeo}
-        material={materials.capMat}
-        castShadow
-        receiveShadow
-      />
+      {/* Cap + Integrated Loop Handle Sub-Assembly (lifts cleanly in Exploded View) */}
+      <group ref={capAssemblyRef}>
+        <mesh
+          geometry={geometries.capGeo}
+          material={materials.capMat}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          geometry={geometries.handleGeo}
+          material={materials.capMat}
+          castShadow
+          receiveShadow
+        />
+        <mesh
+          geometry={geometries.filletGeo}
+          material={materials.capMat}
+          position={[-0.148, 0.852, 0]}
+          scale={[1.05, 0.85, 1.05]}
+        />
+        <mesh
+          geometry={geometries.filletGeo}
+          material={materials.capMat}
+          position={[0.148, 0.852, 0]}
+          scale={[1.05, 0.85, 1.05]}
+        />
+      </group>
 
-      {/* Ergonomic Integrated Sculptural Loop Handle */}
-      <mesh
-        geometry={geometries.handleGeo}
-        material={materials.capMat}
-        castShadow
-        receiveShadow
-      />
-      <mesh
-        geometry={geometries.filletGeo}
-        material={materials.capMat}
-        position={[-0.148, 0.852, 0]}
-        scale={[1.05, 0.85, 1.05]}
-      />
-      <mesh
-        geometry={geometries.filletGeo}
-        material={materials.capMat}
-        position={[0.148, 0.852, 0]}
-        scale={[1.05, 0.85, 1.05]}
-      />
-
-      {/* Subtle 3D Feature Indicator Halos (fade in on matching story sections) */}
-      <mesh
-        ref={handleRingRef}
-        position={[0, 0.965, 0]}
-        rotation={[0, 0, 0]}
-      >
-        <torusGeometry args={[0.215, 0.0035, 12, 64]} />
+      {/* Subtle 3D Feature Indicator Halos */}
+      <mesh ref={handleRingRef} position={[0, 0.965, 0]}>
+        <torusGeometry args={[0.215, 0.0032, 12, 64]} />
         <meshBasicMaterial
           color="#F4EFE5"
           transparent
@@ -408,7 +499,7 @@ export function MotaleBottle({
         position={[0, 0.674, 0]}
         rotation={[Math.PI / 2, 0, 0]}
       >
-        <torusGeometry args={[0.242, 0.003, 12, 64]} />
+        <torusGeometry args={[0.244, 0.003, 12, 64]} />
         <meshBasicMaterial
           color="#F4EFE5"
           transparent
@@ -422,7 +513,7 @@ export function MotaleBottle({
         position={[0, -0.955, 0]}
         rotation={[Math.PI / 2, 0, 0]}
       >
-        <torusGeometry args={[0.452, 0.0035, 12, 72]} />
+        <torusGeometry args={[0.452, 0.0034, 12, 72]} />
         <meshBasicMaterial
           color="#D8C4A5"
           transparent

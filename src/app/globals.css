@@ -9,6 +9,7 @@
   --motale-ivory: #F4EFE5;
   --motale-earth: #30251F;
   --motale-olive: #4A503A;
+  --motale-charcoal: #252321;
 }
 
 @theme inline {
@@ -17,7 +18,9 @@
   --color-ivory: #F4EFE5;
   --color-earth: #30251F;
   --color-olive: #4A503A;
+  --color-charcoal: #252321;
   --font-serif: var(--font-serif);
+  --font-display: var(--font-display);
   --font-sans: var(--font-sans);
 }
 
@@ -29,16 +32,50 @@ html {
 body {
   overflow-x: hidden;
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
 }
 
 .font-editorial {
   font-family: var(--font-serif), Georgia, "Times New Roman", serif;
 }
 
-/* Subtle tactile paper/earth grain overlay (zero GPU blur cost) */
+.font-display {
+  font-family: var(--font-display), var(--font-serif), Georgia, serif;
+}
+
+/* Primary 90-94% viewport container */
+.motale-frame {
+  width: min(92vw, 1760px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Subtle tactile paper/earth grain overlay */
 .motale-grain {
-  background-image: radial-gradient(rgba(48, 37, 31, 0.04) 1px, transparent 0);
-  background-size: 24px 24px;
+  background-image: radial-gradient(rgba(48, 37, 31, 0.045) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+/* Editorial navigation underline reveal */
+.nav-link-line {
+  position: relative;
+}
+.nav-link-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-link-line:hover::after,
+.nav-link-line[data-active="true"]::after {
+  transform: scaleX(1);
+  transform-origin: left;
 }
 
 @keyframes gentle-pulse {
@@ -56,8 +93,16 @@ body {
   animation: gentle-pulse 2.4s ease-in-out infinite;
 }
 
+/* Image clip-path reveal default state before GSAP animates */
+.clip-reveal-media {
+  will-change: clip-path, transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-scroll-cue {
     animation: none;
+  }
+  .nav-link-line::after {
+    transition: none;
   }
 }

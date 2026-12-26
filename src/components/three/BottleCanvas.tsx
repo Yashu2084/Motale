@@ -13,6 +13,8 @@ interface BottleCanvasProps {
   activeSection: SectionId;
   reducedMotion: boolean;
   freeInspect: boolean;
+  manualExplode?: boolean;
+  overrideRotationY?: number | null;
   onReady?: () => void;
 }
 
@@ -57,6 +59,8 @@ export function BottleCanvas({
   activeSection,
   reducedMotion,
   freeInspect,
+  manualExplode = false,
+  overrideRotationY = null,
   onReady,
 }: BottleCanvasProps) {
   const [webglSupported] = useState(() => detectWebGLSupport());
@@ -78,6 +82,7 @@ export function BottleCanvas({
     return (
       <WebGLFallback
         activeSection={activeSection}
+        manualExplode={manualExplode}
         reason="Interactive 3D view replaced by sculptural illustration because WebGL is unavailable."
       />
     );
@@ -88,6 +93,7 @@ export function BottleCanvas({
       fallback={
         <WebGLFallback
           activeSection={activeSection}
+          manualExplode={manualExplode}
           reason="Fallback sculptural illustration rendered."
         />
       }
@@ -95,13 +101,13 @@ export function BottleCanvas({
       <Canvas
         shadows
         dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
-        camera={{ position: [0, 0.15, 5.15], fov: 34, near: 0.1, far: 40 }}
+        camera={{ position: [0, 0.06, 4.35], fov: 32, near: 0.1, far: 40 }}
         gl={{
           antialias: true,
           alpha: true,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.06,
+          toneMappingExposure: 1.08,
         }}
         onCreated={({ gl }) => {
           const dom = gl.domElement;
@@ -126,6 +132,8 @@ export function BottleCanvas({
             quality={quality}
             reducedMotion={reducedMotion}
             freeInspect={freeInspect}
+            manualExplode={manualExplode}
+            overrideRotationY={overrideRotationY}
           />
         </Suspense>
       </Canvas>

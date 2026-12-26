@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { ScrollState } from './MotaleBottle';
 
 interface StudioEnvironmentProps {
@@ -25,19 +26,47 @@ export function StudioEnvironment({
 }: StudioEnvironmentProps) {
   const keyLightRef = useRef<THREE.DirectionalLight>(null);
   const rimLightRef = useRef<THREE.SpotLight>(null);
-  const currentLookAt = useRef(new THREE.Vector3(0, 0.05, 0));
+  const orbitRef = useRef<OrbitControlsImpl>(null);
+  const currentLookAt = useRef(new THREE.Vector3(0, 0.01, 0));
+  const wasFreeInspectRef = useRef(false);
 
   useFrame((state, delta) => {
     const target = scrollStateRef.current;
     const cam = state.camera;
 
+    // One-shot framing reset when entering 360° Inspect from any scroll depth
+    if (freeInspect && !wasFreeInspectRef.current) {
+      wasFreeInspectRef.current = true;
+      const isNarrowDesktop =
+        state.size.width >= 1024 && state.size.width <= 1150;
+      const zDist = state.size.width < 1024 ? 5.15 : isNarrowDesktop ? 5.3 : 5.05;
+      cam.position.set(0, -0.04, zDist);
+      cam.lookAt(0, -0.08, 0);
+      if (cam instanceof THREE.PerspectiveCamera) {
+        cam.fov = 32;
+        cam.updateProjectionMatrix();
+      }
+      if (orbitRef.current) {
+        orbitRef.current.target.set(0, -0.08, 0);
+        orbitRef.current.update();
+      }
+    } else if (!freeInspect && wasFreeInspectRef.current) {
+      wasFreeInspectRef.current = false;
+    }
+
     if (!freeInspect) {
       const damp = reducedMotion ? 1 : Math.min(1, delta * 5.5);
+
+      const aspect = state.size.width / Math.max(1, state.size.height);
+      const isTabletLandscape =
+        state.size.width >= 1024 && state.size.width <= 1180;
+      const aspectPullback =
+        aspect < 0.7 ? 1.12 : isTabletLandscape ? 1.14 : aspect < 1.1 ? 1.06 : 1.0;
 
       _targetVec.set(
         target.cameraPos[0],
         target.cameraPos[1],
-        target.cameraPos[2]
+        target.cameraPos[2] * aspectPullback
       );
       cam.position.lerp(_targetVec, damp);
 
@@ -74,10 +103,9 @@ export function StudioEnvironment({
 
   return (
     <>
-      {/* Studio Ambient & Hemisphere Fill */}
-      <ambientLight intensity={0.38} color="#FFF7EE" />
+      <ambientLight intensity={0.36} color="#FFF7EE" />
       <hemisphereLight
-        intensity={0.55}
+        intensity={0.58}
         color="#FFF5EA"
         groundColor="#6D4B3A"
       />
@@ -103,7 +131,7 @@ export function StudioEnvironment({
       {/* Warm Fill Light (Left) to sculpt organic hourglass silhouette */}
       <directionalLight
         position={[-3.8, 1.5, 2.8]}
-        intensity={0.62}
+        intensity={0.68}
         color="#F0DEC8"
       />
 
@@ -111,24 +139,23 @@ export function StudioEnvironment({
       <spotLight
         ref={rimLightRef}
         position={[-2.6, 3.4, -3.6]}
-        intensity={38}
+        intensity={40}
         distance={12}
         angle={0.55}
         penumbra={0.85}
         color="#FFE8D4"
       />
 
-      {/* Under-bounce light for Section E Steel Base inspection */}
+      {/* Under-bounce light for Section 06 Steel Base inspection */}
       <pointLight
-        position={[0.6, -2.4, 2.1]}
-        intensity={2.4}
+        position={[0.6, -2.3, 2.2]}
+        intensity={2.8}
         distance={6}
-        color="#F3EAE0"
+        color="#F5EDE3"
       />
 
-      {/* Self-contained Procedural Studio Environment (zero external HDR network fetches) */}
+      {/* Self-contained Procedural Studio Environment */}
       <Environment resolution={quality === 'high' ? 256 : 128}>
-        {/* Main overhead softbox */}
         <Lightformer
           form="rect"
           intensity={2.2}
@@ -137,28 +164,25 @@ export function StudioEnvironment({
           rotation={[Math.PI / 2, 0, 0]}
           scale={[6, 4, 1]}
         />
-        {/* Tall vertical studio strip light (right) — creates crisp brushed steel reflection */}
         <Lightformer
           form="rect"
-          intensity={2.8}
+          intensity={3.0}
           color="#FFFDF9"
           position={[4.2, 0.5, 2.2]}
           rotation={[0, -Math.PI / 2.6, 0]}
           scale={[1.1, 6, 1]}
         />
-        {/* Tall warm bounce strip (left) */}
         <Lightformer
           form="rect"
-          intensity={1.5}
+          intensity={1.6}
           color="#EAD6BE"
           position={[-4.2, 0.2, 1.5]}
           rotation={[0, Math.PI / 2.5, 0]}
           scale={[1.4, 5.5, 1]}
         />
-        {/* Subtle rear rim diffuser */}
         <Lightformer
           form="rect"
-          intensity={1.9}
+          intensity={2.0}
           color="#FFE3C8"
           position={[0, 1.2, -4.5]}
           rotation={[0, 0, 0]}
@@ -168,8 +192,8 @@ export function StudioEnvironment({
 
       {/* Soft grounded studio shadow */}
       <ContactShadows
-        position={[0, -1.16, 0]}
-        opacity={0.34}
+        position={[0, -1.14, 0]}
+        opacity={0.36}
         scale={4.8}
         blur={2.4}
         far={2.6}
@@ -177,15 +201,15 @@ export function StudioEnvironment({
         color="#231914"
       />
 
-      {/* Interactive OrbitControls only active when user explicitly enables Free-Inspect mode */}
       {freeInspect ? (
         <OrbitControls
+          ref={orbitRef}
           enablePan={false}
           enableZoom
-          minDistance={2.3}
+          minDistance={2.4}
           maxDistance={6.2}
           minPolarAngle={Math.PI * 0.15}
-          maxPolarAngle={Math.PI * 0.85}
+          maxPolarAngle={Math.PI * 0.88}
           dampingFactor={0.07}
           enableDamping
         />
